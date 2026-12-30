@@ -1246,3 +1246,17 @@ tbody tr:hover{background:linear-gradient(90deg,#eff6ff,#f5f3ff,#ecfdf5)!importa
 
 
 .score-bonus{display:inline-flex;align-items:center;justify-content:center;min-width:28px;padding:3px 7px;border-radius:999px;font-weight:800;color:#166534;background:#dcfce7;border:1px solid #86efac;margin-left:2px}.score-bonus::before{content:'+';margin-right:1px}
+
+
+/* Bộ chọn nhiều học sinh: gọn, dễ tìm và dễ thao tác */
+.bulk-picker { display:grid; gap:10px; border:1px solid var(--border); border-radius:14px; padding:13px; background:#fbfcfe; }
+.bulk-picker-head,.bulk-picker-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.bulk-picker #bulkStudentSearch { background:#fff; }
+.bulk-student-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; max-height:280px; overflow:auto; padding:2px 4px 2px 2px; }
+.bulk-student-choice { display:flex; align-items:center; gap:9px; min-width:0; padding:9px 10px; border:1px solid #e7ebf2; border-radius:10px; background:#fff; cursor:pointer; font-size:13px; }
+.bulk-student-choice:hover { border-color:#93c5fd; background:#f8fbff; }
+.bulk-student-choice input { width:17px; height:17px; flex:0 0 auto; margin:0; }
+.bulk-student-choice .bulk-student-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; font-weight:650; }
+.bulk-student-class { color:var(--muted); font-size:11px; white-space:nowrap; }
+.bulk-student-choice[hidden] { display:none !important; }
+@media(max-width:640px) { .bulk-student-list { grid-template-columns:1fr; } }

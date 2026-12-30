@@ -23,7 +23,7 @@
   const teamPenalty = (t, week=uiState().teamWeek||1) => teamEntries(t, week).reduce((n,h)=>n+Math.max(0,-teamDelta(h)),0);
   const teamBonus = (t, week=uiState().teamWeek||1) => teamEntries(t, week).reduce((n,h)=>n+Math.max(0,teamDelta(h)),0);
   const teamScore = (t, week=uiState().teamWeek||1) => Math.max(0, WEEK_BASE_SCORE + teamEntries(t, week).reduce((n,h)=>n+teamDelta(h),0));
-  const weekOptions = (selected) => Array.from({length:35}, (_,i)=>i+1).map(w=>`<option value="${w}" ${Number(selected)===w?'selected':''}>Tuần ${w}</option>`).join('');
+  const weekOptions = (selected) => Array.from({length:40}, (_,i)=>i+1).map(w=>`<option value="${w}" ${Number(selected)===w?'selected':''}>Tuần ${w}</option>`).join('');
   const fmt = ts => new Date(ts).toLocaleString('vi-VN');
   const persist = async () => { await app.saveData(); };
   const show = (msg, type='success') => app.showToast(msg, type);
@@ -38,7 +38,7 @@
     if (!root || !data()) return;
     const cls = $('#teamClassFilter')?.value || 'all';
     const activeClass = cls === 'all' ? '' : cls;
-    const selectedWeek = Math.min(35, Math.max(1, Number(uiState().teamWeek)||1));
+    const selectedWeek = Math.min(40, Math.max(1, Number(uiState().teamWeek)||1));
     const teams = teamsFor(activeClass).slice().sort((a,b) => {
       // Sắp xếp theo thứ tự tên tổ (Tổ 1, Tổ 2, Tổ 10), không theo điểm.
       const byName = a.name.localeCompare(b.name, 'vi', {numeric:true, sensitivity:'base'});
@@ -65,8 +65,11 @@
           <label style="display:flex;align-items:center;gap:8px">Lớp
             <select id="teamClassFilter"><option value="all">Tất cả lớp</option>${allClasses.map(c=>`<option ${cls===c?'selected':''} value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
           </label>
+          <label style="display:flex;align-items:center;gap:8px">Học kỳ
+            <select id="teamSemesterFilter"><option value="1" ${selectedWeek<=17?'selected':''}>Học kỳ 1</option><option value="2" ${selectedWeek>=18?'selected':''}>Học kỳ 2</option></select>
+          </label>
           <label style="display:flex;align-items:center;gap:8px">Tuần
-            <select id="teamWeekNumber">${weekOptions(Number(uiState().teamWeek)||1)}</select>
+            <select id="teamWeekNumber">${Array.from({length:selectedWeek<=17?17:23},(_,i)=>(selectedWeek<=17?1:18)+i).map(w=>`<option value="${w}" ${w===selectedWeek?'selected':''}>Tuần ${w}</option>`).join('')}</select>
           </label>
         </div>
         <div class="toolbar-right"><button class="btn btn-secondary" data-action="teams-refresh">↻ Làm mới</button></div>
@@ -134,7 +137,7 @@
     const filter=$('#teamClassFilter');
     if(filter) filter.addEventListener('change',()=>render());
     const weekNumber=$('#teamWeekNumber');
-    if(weekNumber) weekNumber.addEventListener('change',e=>{ uiState().teamWeek=Math.min(35,Math.max(1,Number(e.target.value)||1)); render(); });
+    if(weekNumber) weekNumber.addEventListener('change',e=>{ uiState().teamWeek=Math.min(40,Math.max(1,Number(e.target.value)||1)); render(); });
     const teamSelect = root.querySelector('#teamActionForm select[name="teamId"]');
     const memberSelect = root.querySelector('#teamEntryStudent');
     const fillMembers = () => {
@@ -160,7 +163,7 @@
     });
     $('#classCreateForm')?.addEventListener('submit',async e=>{e.preventDefault();if(!admin)return;const fd=new FormData(e.currentTarget);const name=String(fd.get('name')||'').trim();if(!name)return;if(classes().some(c=>c.toLocaleLowerCase('vi')===name.toLocaleLowerCase('vi')))return show('Tên lớp đã tồn tại.','error');data().classes.push(name);await persist();render();show('Đã thêm lớp.');});
     $('#bulkDeductForm')?.addEventListener('submit',async e=>{
-      e.preventDefault(); const fd=new FormData(e.currentTarget); const ids=fd.getAll('studentIds').map(String);const points=Number(fd.get('points'));const note=String(fd.get('note')||'').trim();const ruleName=String(fd.get('ruleName')||'').trim();const weekNumber=Math.min(35,Math.max(1,Number(fd.get('weekNumber'))||selectedWeek));
+      e.preventDefault(); const fd=new FormData(e.currentTarget); const ids=fd.getAll('studentIds').map(String);const points=Number(fd.get('points'));const note=String(fd.get('note')||'').trim();const ruleName=String(fd.get('ruleName')||'').trim();const weekNumber=Math.min(40,Math.max(1,Number(fd.get('weekNumber'))||selectedWeek));
       if(!ids.length)return show('Hãy chọn ít nhất một học sinh.','error');
       if(!ruleName)return show('Nhập nội dung vi phạm.','error');
       if(!Number.isFinite(points)||points<=0||points>10)return show('Số điểm trừ phải lớn hơn 0 và không quá 10.','error');
@@ -171,7 +174,7 @@
       await persist();render();show(`Đã cập nhật điểm cho ${ids.length} học sinh.`);
     });
     $('#teamActionForm')?.addEventListener('submit',async e=>{
-      e.preventDefault(); const fd=new FormData(e.currentTarget); const teamId=String(fd.get('teamId')||''); const t=data().teams.find(x=>x.id===teamId); const rawPoints=Number(fd.get('points')); const deltaType=String(fd.get('deltaType')||'minus'); const points=deltaType==='minus' ? -Math.abs(rawPoints) : Math.abs(rawPoints); const ruleName=String(fd.get('ruleName')||'').trim(); const weekNumber=Math.min(35,Math.max(1,Number(fd.get('weekNumber'))||selectedWeek));
+      e.preventDefault(); const fd=new FormData(e.currentTarget); const teamId=String(fd.get('teamId')||''); const t=data().teams.find(x=>x.id===teamId); const rawPoints=Number(fd.get('points')); const deltaType=String(fd.get('deltaType')||'minus'); const points=deltaType==='minus' ? -Math.abs(rawPoints) : Math.abs(rawPoints); const ruleName=String(fd.get('ruleName')||'').trim(); const weekNumber=Math.min(40,Math.max(1,Number(fd.get('weekNumber'))||selectedWeek));
       if(!t)return show('Không tìm thấy tổ đã chọn.','error');
       if(!ruleName)return show('Nhập nội dung ghi nhận.','error');
       if(!Number.isFinite(rawPoints)||rawPoints<=0||rawPoints>100)return show('Số điểm phải lớn hơn 0 và không quá 100.','error');
@@ -245,8 +248,8 @@
       const ruleName=window.prompt('Nội dung:',h.ruleName||''); if(ruleName===null)return true;
       const pointsRaw=window.prompt('Điểm cộng / trừ (ví dụ -50 hoặc +20):',String(teamDelta(h))); if(pointsRaw===null)return true;
       const points=Number(pointsRaw); if(!Number.isFinite(points)||points===0||Math.abs(points)>100)return show('Điểm phải khác 0 và nằm trong khoảng -100 đến 100.','error');
-      const weekRaw=window.prompt('Tuần (1-35):',String(h.weekNumber||uiState().teamWeek||1)); if(weekRaw===null)return true;
-      const weekNumber=Math.min(35,Math.max(1,Number(weekRaw)||1));
+      const weekRaw=window.prompt('Tuần (1-40):',String(h.weekNumber||uiState().teamWeek||1)); if(weekRaw===null)return true;
+      const weekNumber=Math.min(40,Math.max(1,Number(weekRaw)||1));
       h.studentName=String(studentName).trim();h.ruleName=String(ruleName).trim();h.points=Math.round(points*100)/100;h.weekNumber=weekNumber;h.time=Date.now();
       persist().then(()=>{uiState().teamWeek=weekNumber;render();show('Đã sửa ghi nhận và tính lại xếp hạng.');});return true;
     }

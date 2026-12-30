@@ -120,7 +120,7 @@
       time: Number.isFinite(Number(h.time)) ? Number(h.time) : Date.now(),
       teamId: String(h.teamId || ''),
       teamName: String(h.teamName || ''),
-      weekNumber: Math.min(35, Math.max(1, Number(h.weekNumber) || 1))
+      weekNumber: Math.min(40, Math.max(1, Number(h.weekNumber) || 1))
     }));
     out.settings.siteName = String(out.settings.siteName || base.settings.siteName).trim() || base.settings.siteName;
     return out;
@@ -423,7 +423,7 @@
   function renderDashboard() {
     const allStudents = accessibleStudents();
     const cls = state.dashboardClass;
-    const selectedWeek = Math.min(35, Math.max(1, Number(state.dashboardWeek) || 1));
+    const selectedWeek = Math.min(40, Math.max(1, Number(state.dashboardWeek) || 1));
     const students = cls === 'all' ? allStudents : allStudents.filter(s => s.className === cls);
     const histories = state.data.history.filter(h => {
       const stu = state.data.students.find(s => s.id === h.studentId);
@@ -478,9 +478,12 @@
                 ${classes.map(c => `<option value="${escapeHtml(c)}" ${cls === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
               </select>
             </label>
+            <label class="class-picker">Học kỳ
+              <select id="dashboardSemesterFilter"><option value="1" ${Number(state.dashboardWeek)<=17?'selected':''}>Học kỳ 1</option><option value="2" ${Number(state.dashboardWeek)>=18?'selected':''}>Học kỳ 2</option></select>
+            </label>
             <label class="class-picker">Tuần
               <select id="dashboardWeekFilter">
-                ${Array.from({length:35}, (_,i) => i+1).map(w => `<option value="${w}" ${Number(state.dashboardWeek) === w ? 'selected' : ''}>Tuần ${w}</option>`).join('')}
+                ${Array.from({length:Number(state.dashboardWeek)<=17?17:23}, (_,i) => (Number(state.dashboardWeek)<=17?1:18)+i).map(w => `<option value="${w}" ${Number(state.dashboardWeek) === w ? 'selected' : ''}>Tuần ${w}</option>`).join('')}
               </select>
             </label>
             <button class="btn btn-school-primary" data-action="export-excel">Xuất báo cáo</button>
@@ -580,8 +583,10 @@
 
     const filter = $('#dashboardClassFilter');
     if (filter) filter.addEventListener('change', e => { state.dashboardClass = e.target.value; renderDashboard(); });
-    const weekFilter = $('#dashboardWeekFilter');
-    if (weekFilter) weekFilter.addEventListener('change', e => { state.dashboardWeek = Math.min(35, Math.max(1, Number(e.target.value) || 1)); renderDashboard(); });
+    const semesterFilter = $('#dashboardSemesterFilter');
+     semesterFilter?.addEventListener('change', e => { state.dashboardWeek = e.target.value === '1' ? 1 : 18; renderDashboard(); });
+     const weekFilter = $('#dashboardWeekFilter');
+    if (weekFilter) weekFilter.addEventListener('change', e => { state.dashboardWeek = Math.min(40, Math.max(1, Number(e.target.value) || 1)); renderDashboard(); });
     const close = $('.alert-close');
     if (close) close.addEventListener('click', e => e.currentTarget.closest('.school-alert')?.remove());
   }
@@ -599,7 +604,8 @@
       <button class="btn btn-primary" data-action="add-student">+ Thêm học sinh</button>
       <button class="btn btn-secondary" data-action="import-students">📥 Nhập Excel/CSV</button>
       <button class="btn btn-secondary" data-action="download-template">⬇️ Tải Excel mẫu</button>
-      <button class="btn btn-danger" data-action="bulk-student-deduct">− Trừ nhiều học sinh</button>` : `<button class="btn btn-danger" data-action="bulk-student-deduct">− Trừ nhiều học sinh</button>`;
+      <button class="btn btn-danger" data-action="bulk-student-deduct">− Trừ nhiều học sinh</button>
+      <button class="btn btn-success" data-action="bulk-student-reward">+ Cộng nhiều học sinh</button>` : `<button class="btn btn-danger" data-action="bulk-student-deduct">− Trừ nhiều học sinh</button><button class="btn btn-success" data-action="bulk-student-reward">+ Cộng nhiều học sinh</button>`;
 
     $('#page-students').innerHTML = `
       <div class="toolbar" style="margin-bottom:16px;">
@@ -1011,7 +1017,7 @@
       <div class="detail-head" style="margin-bottom:16px;"><div><div class="detail-name" style="font-size:18px">${escapeHtml(student.name)}</div><div class="detail-class">Lớp ${escapeHtml(student.className)}</div></div><div><div class="detail-score ${scoreClass(student.score)}" style="font-size:30px">${clampScore(student.score)}<span class="muted" style="font-size:12px"> / 10</span></div></div></div>
       <form id="actionForm" class="stack-form" style="margin-top:0;">
         <label>${type==='reward'?'Nội dung khen thưởng':'Lỗi vi phạm'}<select name="ruleId">${rules.filter(r=>r.source==='global').length ? `<optgroup label="Quy định chung">${rules.filter(r=>r.source==='global').map(r=>`<option value="global:${escapeHtml(r.id)}">${escapeHtml(r.name)} — ${type==='reward'?'+':'−'}${r.points} điểm</option>`).join('')}</optgroup>` : ''}${rules.filter(r=>r.source==='teacher').length ? `<optgroup label="Quy định của bạn cho lớp ${escapeHtml(student.className)}">${rules.filter(r=>r.source==='teacher').map(r=>`<option value="teacher:${escapeHtml(r.id)}">${escapeHtml(r.name)} — ${type==='reward'?'+':'−'}${r.points} điểm</option>`).join('')}</optgroup>` : ''}</select></label>
-        <label>Tuần<select name="weekNumber">${Array.from({length:35}, (_,i) => i+1).map(w => `<option value="${w}" ${w===Math.min(35,Math.max(1,Number(state.dashboardWeek)||1))?'selected':''}>Tuần ${w}</option>`).join('')}</select></label>
+        <label>Tuần<select name="weekNumber">${Array.from({length:40}, (_,i) => i+1).map(w => `<option value="${w}" ${w===Math.min(40,Math.max(1,Number(state.dashboardWeek)||1))?'selected':''}>Tuần ${w}</option>`).join('')}</select></label>
         <label>Ghi chú<textarea name="note" placeholder="Ghi chú thêm (không bắt buộc)"></textarea></label>
         <div class="notice ${type==='reward'?'success':'warning'}">Điểm sẽ được cập nhật tự động và luôn nằm trong khoảng 0–10.</div>
         <div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn btn-secondary" type="button" data-modal-close>Hủy</button><button class="btn ${type==='reward'?'btn-success':'btn-danger'}" type="submit">${type==='reward'?'Cộng điểm':'Trừ điểm'}</button></div>
@@ -1034,7 +1040,7 @@
   }
 
   function showWeeklyViolations(week = Number(state.dashboardWeek) || 1, cls = state.dashboardClass) {
-    week = Math.min(35, Math.max(1, Number(week) || 1));
+    week = Math.min(40, Math.max(1, Number(week) || 1));
     const rows = state.data.history.filter(h => {
       if (h.type !== 'violation' || Number(h.weekNumber || 1) !== week) return false;
       const stu = state.data.students.find(s => s.id === h.studentId);
@@ -1477,39 +1483,42 @@
     async text(name){ const bytes=await this.bytesOf(name); return bytes?new TextDecoder('utf-8').decode(bytes):null; }
   }
 
-  function showBulkStudentDeduct() {
-    const students = accessibleStudents();
-    const classes = effectiveClassOptions();
-    openModal({title:'Trừ điểm nhiều học sinh', body:`
-      <div class="notice warning" style="margin-bottom:14px">Chọn nhiều học sinh để áp dụng <strong>cùng một nội dung và số điểm trừ</strong>. Bản ghi được lưu theo tuần bạn chọn.</div>
+  function showBulkStudentAction(type='violation') {
+    const students=accessibleStudents(), classes=effectiveClassOptions(), reward=type==='reward';
+    openModal({title:reward?'Cộng điểm nhiều học sinh':'Trừ điểm nhiều học sinh',body:`
+      <div class="notice ${reward?'success':'warning'}" style="margin-bottom:14px">Chọn học sinh, lọc theo lớp hoặc tìm tên. Thao tác áp dụng cùng số điểm và nội dung cho các em đã chọn.</div>
       <form id="bulkStudentModalForm" class="stack-form">
-        <div class="grid grid-2">
-          <label>Tuần<select name="weekNumber">${Array.from({length:35},(_,i)=>i+1).map(w=>`<option value="${w}" ${w===Number(state.dashboardWeek)||w===1?'selected':''}>Tuần ${w}</option>`).join('')}</select></label>
-          <label>Số điểm trừ<input name="points" type="number" min="0.1" max="10" step="0.1" value="1" required></label>
+        <div class="grid grid-2"><label>Học kỳ<select id="bulkSemester"><option value="1" ${Number(state.dashboardWeek)<=17?'selected':''}>Học kỳ 1 (Tuần 1–17)</option><option value="2" ${Number(state.dashboardWeek)>=18?'selected':''}>Học kỳ 2 (Tuần 18–40)</option></select></label><label>Tuần<select name="weekNumber" id="bulkWeek">${Array.from({length:Number(state.dashboardWeek)<=17?17:23},(_,i)=>(Number(state.dashboardWeek)<=17?1:18)+i).map(w=>`<option value="${w}" ${w===Number(state.dashboardWeek)?'selected':''}>Tuần ${w}</option>`).join('')}</select></label></div>
+        <div class="grid grid-2"><label>Số điểm ${reward?'cộng':'trừ'} mỗi học sinh<input name="points" type="number" min="0.1" max="10" step="0.1" value="1" required></label><label>Lớp lọc<select id="bulkStudentClass"><option value="all">Tất cả lớp</option>${classes.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select></label></div>
+        <label>${reward?'Nội dung khen thưởng':'Nội dung vi phạm'}<input name="ruleName" maxlength="150" placeholder="${reward?'Ví dụ: Tích cực tham gia hoạt động':'Ví dụ: Sử dụng điện thoại'}" required></label>
+        <div class="bulk-picker"><div class="bulk-picker-head"><strong>Danh sách học sinh</strong><span class="pill pill-blue" id="bulkSelectedCount">Đã chọn: 0</span></div>
+          <input id="bulkStudentSearch" type="search" placeholder="⌕ Tìm theo tên học sinh..." autocomplete="off">
+          <div class="bulk-picker-actions"><button class="btn btn-secondary btn-sm" type="button" id="bulkSelectAll">Chọn tất cả đang hiển thị</button><button class="btn btn-secondary btn-sm" type="button" id="bulkClearAll">Bỏ chọn</button></div>
+          <div id="bulkStudentChoices" class="bulk-student-list">${students.map(st=>`<label class="bulk-student-choice" data-class="${escapeHtml(st.className)}" data-search="${escapeHtml(st.name.toLocaleLowerCase('vi'))}"><input type="checkbox" name="studentIds" value="${escapeHtml(st.id)}"><span class="bulk-student-name">${escapeHtml(st.name)}</span><span class="bulk-student-class">${escapeHtml(st.className)}</span></label>`).join('')||'<div class="empty">Chưa có học sinh.</div>'}</div>
         </div>
-        <label>Nội dung vi phạm<input name="ruleName" maxlength="150" placeholder="Ví dụ: Sử dụng điện thoại" required></label>
-        <label>Lớp lọc<select id="bulkStudentClass"><option value="all">Tất cả lớp</option>${classes.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select></label>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>Chọn học sinh</strong><button class="btn btn-secondary btn-sm" type="button" id="bulkSelectAll">Chọn tất cả</button></div>
-        <div id="bulkStudentChoices" style="max-height:300px;overflow:auto;border:1px solid var(--border,#ddd);border-radius:12px;padding:10px">${students.map(st=>`<label class="bulk-student-choice" data-class="${escapeHtml(st.className)}" style="display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px"><input type="checkbox" name="studentIds" value="${escapeHtml(st.id)}"><span><strong>${escapeHtml(st.name)}</strong> <span class="muted">(${escapeHtml(st.className)})</span></span></label>`).join('')}</div>
         <label>Ghi chú (không bắt buộc)<input name="note" maxlength="200" placeholder="Thông tin thêm"></label>
-        <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" type="button" data-modal-close>Hủy</button><button class="btn btn-danger" type="submit">Trừ điểm đã chọn</button></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" type="button" data-modal-close>Hủy</button><button class="btn ${reward?'btn-success':'btn-danger'}" type="submit">${reward?'Cộng':'Trừ'} điểm đã chọn</button></div>
       </form>`});
-    const form=$('#bulkStudentModalForm'); if(!form)return;
-    const cls=$('#bulkStudentClass');
-    cls?.addEventListener('change',()=>$$('.bulk-student-choice',form).forEach(row=>row.hidden=cls.value!=='all' && row.dataset.class!==cls.value));
-    $('#bulkSelectAll')?.addEventListener('click',()=>$$('.bulk-student-choice input[type="checkbox"]',form).filter(x=>!x.closest('label').hidden).forEach(x=>x.checked=true));
-    form.addEventListener('submit',e=>{
-      e.preventDefault(); const fd=new FormData(form); const ids=fd.getAll('studentIds').map(String); const points=Number(fd.get('points')); const ruleName=String(fd.get('ruleName')||'').trim(); const note=String(fd.get('note')||'').trim(); const weekNumber=Math.min(35,Math.max(1,Number(fd.get('weekNumber'))||1));
-      if(!ids.length)return showToast('Hãy chọn ít nhất một học sinh.','error');
-      if(!ruleName)return showToast('Nhập nội dung vi phạm.','error');
-      if(!Number.isFinite(points)||points<=0||points>10)return showToast('Số điểm trừ phải lớn hơn 0 và không quá 10.','error');
-      const selected=ids.map(id=>state.data.students.find(st=>st.id===id)).filter(Boolean);
-      if(!confirmAction(`Trừ ${points} điểm cho ${selected.length} học sinh trong Tuần ${weekNumber} với nội dung “${ruleName}”?`))return;
-      const teacher=isAdmin()?{id:'admin',name:'Admin'}:currentTeacher(); const now=Date.now();
-      selected.forEach(st=>{const old=Number(st.score)||0;const next=Math.max(Number(state.data.settings.minScore||0),Math.round((old-points)*100)/100);st.score=next;if(state.data.settings.logActivity!==false)state.data.history.push({id:uid('his'),studentId:st.id,studentName:st.name,className:st.className,teacherId:teacher?.id||'admin',teacherName:teacher?.name||'Admin',type:'violation',ruleName,points,oldScore:old,newScore:next,note,weekNumber,time:now});});
-      saveData(); closeModal(); renderStudents(); showToast(`Đã trừ ${points} điểm cho ${selected.length} học sinh.`);
+    const form=$('#bulkStudentModalForm');if(!form)return;
+    const rows=$$('.bulk-student-choice',form),cls=$('#bulkStudentClass'),search=$('#bulkStudentSearch');
+    const update=()=>$('#bulkSelectedCount').textContent=`Đã chọn: ${$$('input[name="studentIds"]:checked',form).length}`;
+    const filter=()=>{const q=search.value.trim().toLocaleLowerCase('vi');rows.forEach(row=>row.hidden=(cls.value!=='all'&&row.dataset.class!==cls.value)||!row.dataset.search.includes(q));};
+    cls.addEventListener('change',filter);search.addEventListener('input',filter);
+    $('#bulkSemester').addEventListener('change',e=>{const start=e.target.value==='1'?1:18,end=e.target.value==='1'?17:40;$('#bulkWeek').innerHTML=Array.from({length:end-start+1},(_,i)=>start+i).map(w=>`<option value="${w}">Tuần ${w}</option>`).join('');});
+    $('#bulkSelectAll').addEventListener('click',()=>{rows.filter(r=>!r.hidden).forEach(r=>r.querySelector('input').checked=true);update();});
+    $('#bulkClearAll').addEventListener('click',()=>{$$('input[name="studentIds"]',form).forEach(x=>x.checked=false);update();});
+    rows.forEach(r=>r.querySelector('input').addEventListener('change',update));
+    form.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(form),ids=fd.getAll('studentIds').map(String),points=Number(fd.get('points')),ruleName=String(fd.get('ruleName')||'').trim(),note=String(fd.get('note')||'').trim(),weekNumber=Math.min(40,Math.max(1,Number(fd.get('weekNumber'))||1));
+      if(!ids.length)return showToast('Hãy chọn ít nhất một học sinh.','error');if(!ruleName)return showToast('Hãy nhập nội dung ghi nhận.','error');if(!Number.isFinite(points)||points<=0||points>10)return showToast('Số điểm phải lớn hơn 0 và không quá 10.','error');
+      const selected=ids.map(id=>state.data.students.find(st=>st.id===id)).filter(st=>st&&canAccessStudent(st));if(!selected.length)return showToast('Không có học sinh hợp lệ trong danh sách đã chọn.','error');
+      if(!confirmAction(`${reward?'Cộng':'Trừ'} ${points} điểm cho ${selected.length} học sinh trong Tuần ${weekNumber} với nội dung “${ruleName}”?`))return;
+      const teacher=isAdmin()?{id:'admin',name:'Admin'}:currentTeacher(),now=Date.now();
+      selected.forEach(st=>{const old=clampScore(st.score),next=Math.max(Number(state.data.settings.minScore||0),Math.round((old+(reward?points:-points))*100)/100);st.score=next;if(state.data.settings.logActivity!==false)state.data.history.push({id:uid('his'),studentId:st.id,studentName:st.name,className:st.className,teacherId:teacher?.id||'admin',teacherName:teacher?.name||'Admin',type,ruleName,points,oldScore:old,newScore:next,note,weekNumber,time:now});});
+      saveData();closeModal();renderCurrentPage();showToast(`Đã ${reward?'cộng':'trừ'} ${points} điểm cho ${selected.length} học sinh.`);if(reward)celebrate('success');
     });
   }
+  function showBulkStudentDeduct(){return showBulkStudentAction('violation');}
+  function showBulkStudentReward(){return showBulkStudentAction('reward');}
 
   function setupEventDelegation() {
     document.addEventListener('click', e => {
@@ -1531,6 +1540,7 @@
         if(action==='record-violation') return showActionForm(id,'violation');
         if(action==='record-reward') return showActionForm(id,'reward');
         if(action==='bulk-student-deduct') return showBulkStudentDeduct();
+        if(action==='bulk-student-reward') return showBulkStudentReward();
         if(action==='add-teacher') return showTeacherForm();
         if(action==='edit-teacher') return showTeacherForm(id);
         if(action==='toggle-teacher'){ const t=state.data.teachers.find(x=>x.id===id); if(t){t.active=!t.active;saveData();renderTeachers();showToast(t.active?'Đã mở khóa tài khoản.':'Đã khóa tài khoản.');} return; }
