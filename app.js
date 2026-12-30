@@ -51,6 +51,27 @@
     return Math.min(max, Math.max(min, Math.round(num * 100) / 100));
   }
 
+  function semesterOfWeek(week) { return Number(week) >= 18 ? 2 : 1; }
+  function ensureSemesterScores(student) {
+    if (!student.scoreBySemester || typeof student.scoreBySemester !== 'object') {
+      const legacy = clampScore(student.score ?? FIXED_MAX_SCORE);
+      student.scoreBySemester = { '1': legacy, '2': Number(state.data?.settings?.maxScore ?? FIXED_MAX_SCORE) };
+    }
+    student.scoreBySemester['1'] = clampScore(student.scoreBySemester['1'] ?? FIXED_MAX_SCORE);
+    student.scoreBySemester['2'] = clampScore(student.scoreBySemester['2'] ?? FIXED_MAX_SCORE);
+    return student.scoreBySemester;
+  }
+  function studentScore(student, week = state.dashboardWeek || 1) {
+    if (!student) return FIXED_MAX_SCORE;
+    return clampScore(ensureSemesterScores(student)[String(semesterOfWeek(week))]);
+  }
+  function setStudentScore(student, score, week = state.dashboardWeek || 1) {
+    const scores = ensureSemesterScores(student);
+    scores[String(semesterOfWeek(week))] = clampScore(score);
+    student.score = scores[String(semesterOfWeek(week))];
+    return student.score;
+  }
+
   function normalizeData(raw) {
     const base = defaultData();
     const d = raw && typeof raw === 'object' ? raw : {};
@@ -77,6 +98,7 @@
       name: String(s.name || '').trim(),
       className: String(s.className || '').trim(),
       score: clampScore(s.score ?? FIXED_MAX_SCORE),
+      scoreBySemester: s.scoreBySemester && typeof s.scoreBySemester === 'object' ? { '1': clampScore(s.scoreBySemester['1'] ?? s.score ?? FIXED_MAX_SCORE), '2': clampScore(s.scoreBySemester['2'] ?? FIXED_MAX_SCORE) } : { '1': clampScore(s.score ?? FIXED_MAX_SCORE), '2': FIXED_MAX_SCORE },
       teamId: String(s.teamId || '')
     })).filter(s => s.name && s.className);
     out.teachers = out.teachers.map(t => ({
@@ -193,7 +215,7 @@
       if (!remote || typeof remote !== 'object') return;
 
       const normalized = normalizeData(remote);
-      normalized.students.forEach(s => { s.score = clampScore(s.score); });
+      normalized.students.forEach(s => { ensureSemesterScores(s); s.score = studentScore(s, state.dashboardWeek || 1); });
       const changed = JSON.stringify(normalized) !== JSON.stringify(state.data);
       cloudReady = true;
       getStorage().setItem(STORAGE_KEY, JSON.stringify(normalized));
@@ -243,7 +265,7 @@
     try {
       state.data.version = VERSION;
       state.data.settings.maxScore = Math.max(Number(state.data.settings.minScore || 0) + 1, Math.min(10, Number(state.data.settings.maxScore || FIXED_MAX_SCORE)));
-      state.data.students.forEach(s => { s.score = clampScore(s.score); });
+      state.data.students.forEach(s => { ensureSemesterScores(s); s.score = studentScore(s, state.dashboardWeek || 1); });
       const serialized = JSON.stringify(state.data);
       getStorage().setItem(STORAGE_KEY, serialized);
 
@@ -431,7 +453,7 @@
     });
     const violations = histories.filter(h => h.type === 'violation');
     const rewards = histories.filter(h => h.type === 'reward');
-    const avg = students.length ? students.reduce((sum, s) => sum + clampScore(s.score), 0) / students.length : 0;
+    const avg = students.length ? students.reduce((sum, s) => sum + studentScore(s, selectedWeek), 0) / students.length : 0;
     const classes = effectiveClassOptions();
     const classStudents = students.length;
     const maxScore = state.data?.settings?.maxScore ?? 10;
@@ -458,7 +480,7 @@
     });
     teams.sort((a,b) => b.score - a.score);
 
-    const lowStudents = students.filter(s => clampScore(s.score) < 5);
+    const lowStudents = students.filter(s => studentScore(s, selectedWeek) < 5);
     const alertText = lowStudents.length
       ? `Có ${lowStudents.length} học sinh cần được theo dõi điểm hạnh kiểm.`
       : (violations.length ? `Có ${violations.length} lượt vi phạm được ghi nhận trong phạm vi đang xem.` : 'Chưa có vấn đề cần xử lý.');
@@ -573,8 +595,8 @@
           <div class="school-panel school-summary">
             <div class="school-panel-head"><div><h3>Tình hình hạnh kiểm</h3><p>Phân bố điểm của học sinh</p></div></div>
             <div class="summary-metrics">
-              <div><span>Tốt (≥ 8)</span><strong>${students.filter(s => clampScore(s.score) >= 8).length}</strong></div>
-              <div><span>Khá (5–7.99)</span><strong>${students.filter(s => clampScore(s.score) >= 5 && clampScore(s.score) < 8).length}</strong></div>
+              <div><span>Tốt (≥ 8)</span><strong>${students.filter(s => studentScore(s, selectedWeek) >= 8).length}</strong></div>
+              <div><span>Khá (5–7.99)</span><strong>${students.filter(s => studentScore(s, selectedWeek) >= 5 && studentScore(s, selectedWeek) < 8).length}</strong></div>
               <div><span>Cần chú ý (&lt; 5)</span><strong>${lowStudents.length}</strong></div>
             </div>
           </div>
@@ -625,8 +647,8 @@
               <td><button class="link-btn" data-action="student-detail" data-id="${escapeHtml(s.id)}">${escapeHtml(s.name)}</button></td>
               <td>${escapeHtml(studentTeamName(s))}</td>
               <td>${escapeHtml(s.className)}</td>
-              <td>${scoreHtml(s.score)}</td>
-              <td>${statusPill(s.score)}</td>
+              <td>${scoreHtml(studentScore(s, selectedWeek))}</td>
+              <td>${statusPill(studentScore(s, selectedWeek))}</td>
               <td><div class="actions">
                 <button class="btn btn-secondary" data-action="student-detail" data-id="${escapeHtml(s.id)}">Chi tiết</button>
                 ${canAccessStudent(s) ? `<button class="btn btn-danger" data-action="record-violation" data-id="${escapeHtml(s.id)}">− Vi phạm</button><button class="btn btn-success" data-action="record-reward" data-id="${escapeHtml(s.id)}">+ Khen thưởng</button>` : ''}
@@ -833,17 +855,20 @@
     const indexed = state.data.history.map((h, index) => ({ h, index }))
       .filter(x => x.h.studentId === studentId && isScoreHistory(x.h))
       .sort((a, b) => Number(a.h.time) - Number(b.h.time) || a.index - b.index);
-    let score = FIXED_MAX_SCORE;
+    const scores = { '1': FIXED_MAX_SCORE, '2': FIXED_MAX_SCORE };
     for (const item of indexed) {
       const h = item.h;
-      h.oldScore = clampScore(score);
+      const semester = String(semesterOfWeek(h.weekNumber || 1));
+      const oldScore = clampScore(scores[semester]);
       const delta = h.type === 'reward' ? Number(h.points) : -Number(h.points);
-      score = Math.max(Number(state.data.settings.minScore || 0), Math.round((score + (Number.isFinite(delta) ? delta : 0)) * 100) / 100);
-      h.newScore = score;
+      const next = Math.max(Number(state.data.settings.minScore || 0), Math.round((oldScore + (Number.isFinite(delta) ? delta : 0)) * 100) / 100);
+      h.oldScore = oldScore;
+      h.newScore = next;
+      scores[semester] = next;
     }
     const student = state.data.students.find(s => s.id === studentId);
-    if (student) student.score = clampScore(score);
-    return score;
+    if (student) { student.scoreBySemester = scores; student.score = studentScore(student, state.dashboardWeek || 1); }
+    return scores;
   }
 
   function deleteHistoryEntry(historyId) {
@@ -924,7 +949,7 @@
     if (!student || !canAccessStudent(student)) return showToast('Bạn không có quyền xem học sinh này.', 'error');
     const logs = state.data.history.filter(h => h.studentId === student.id).sort((a,b)=>b.time-a.time).slice(0,20);
     openModal({title:'Chi tiết học sinh', wide:true, body:`
-      <div class="detail-head"><div><div class="detail-name">${escapeHtml(student.name)}</div><div class="detail-class">Lớp ${escapeHtml(student.className)}</div></div><div><div class="detail-score ${scoreClass(student.score)}">${clampScore(student.score)}<span class="muted" style="font-size:14px;"> / ${state.data.settings.maxScore ?? 10}</span></div><div style="text-align:right;margin-top:8px;">${statusPill(student.score)}</div></div></div>
+      <div class="detail-head"><div><div class="detail-name">${escapeHtml(student.name)}</div><div class="detail-class">Lớp ${escapeHtml(student.className)}</div></div><div><div class="detail-score ${scoreClass(studentScore(student, state.dashboardWeek || 1))}">${studentScore(student, state.dashboardWeek || 1)}<span class="muted" style="font-size:14px;"> / ${state.data.settings.maxScore ?? 10}</span></div><div style="text-align:right;margin-top:8px;">${statusPill(studentScore(student, state.dashboardWeek || 1))}</div></div></div>
       <div style="height:18px"></div>
       <div class="toolbar" style="margin-bottom:10px;"><div><h4 style="margin:0;font-size:14px;">Lịch sử gần đây</h4><div class="muted" style="font-size:12px;">Tối đa 20 bản ghi mới nhất</div></div><div class="actions">${canAccessStudent(student)?`<button class="btn btn-danger" data-action="record-violation" data-id="${escapeHtml(student.id)}">− Vi phạm</button><button class="btn btn-success" data-action="record-reward" data-id="${escapeHtml(student.id)}">+ Khen thưởng</button>`:''}</div></div>
       ${logs.length?`<div class="table-wrap"><table style="min-width:0"><thead><tr><th>Thời gian</th><th>Loại</th><th>Nội dung</th><th>Điểm</th><th>Trước → Sau</th><th>Người thực hiện</th><th>Ghi chú</th><th>Thao tác</th></tr></thead><tbody>${logs.map(h=>`<tr><td>${formatDate(h.time)}</td><td>${historyLabel(h)}</td><td>${escapeHtml(h.ruleName)}</td><td>${historyDeltaText(h)}</td><td>${isScoreHistory(h) ? `${h.oldScore} → <strong>${h.newScore}</strong>` : '—'}</td><td>${escapeHtml(h.teacherName)}</td><td>${escapeHtml(h.note||'—')}</td><td>${isScoreHistory(h) ? `<button class="btn btn-danger btn-sm" data-action="delete-history" data-id="${escapeHtml(h.id)}">🗑 Xóa</button>` : '<span class="muted">Đã lưu nhật ký</span>'}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><strong>Chưa có lịch sử</strong>Chưa phát sinh vi phạm, khen thưởng hoặc thao tác xóa.</div>`}
@@ -941,7 +966,7 @@
         <div class="notice info">Điểm ${student?'hiện tại được giữ nguyên':'khởi đầu'} theo mức tối đa ${state.data.settings.maxScore ?? 10}.</div>
         <div class="modal-actions"><button class="btn btn-secondary" type="button" data-modal-close>Hủy</button><button class="btn btn-primary" type="submit">${student?'Lưu thay đổi':'Thêm học sinh'}</button></div>
       </form>`});
-    $('#studentForm').addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(e.currentTarget); const name = String(fd.get('name')||'').trim(); const className = String(fd.get('className')||'').trim(); if (!name || !className) return showToast('Vui lòng nhập đầy đủ họ tên và lớp.', 'error'); const dup = state.data.students.find(s => s.name.toLocaleLowerCase('vi')===name.toLocaleLowerCase('vi') && s.className.toLocaleLowerCase('vi')===className.toLocaleLowerCase('vi') && s.id !== studentId); if (dup) return showToast('Học sinh cùng tên + lớp đã tồn tại.', 'error'); if (student) { student.name = name; student.className = className; student.score = clampScore(student.score); showToast('Đã cập nhật học sinh.'); } else { state.data.students.push({id:uid('stu'),name,className,score:Number(state.data.settings.maxScore ?? FIXED_MAX_SCORE)}); showToast(`Đã thêm học sinh với ${state.data.settings.maxScore ?? FIXED_MAX_SCORE}/${state.data.settings.maxScore ?? FIXED_MAX_SCORE} điểm.`); } saveData(); closeModal(); renderStudents(); });
+    $('#studentForm').addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(e.currentTarget); const name = String(fd.get('name')||'').trim(); const className = String(fd.get('className')||'').trim(); if (!name || !className) return showToast('Vui lòng nhập đầy đủ họ tên và lớp.', 'error'); const dup = state.data.students.find(s => s.name.toLocaleLowerCase('vi')===name.toLocaleLowerCase('vi') && s.className.toLocaleLowerCase('vi')===className.toLocaleLowerCase('vi') && s.id !== studentId); if (dup) return showToast('Học sinh cùng tên + lớp đã tồn tại.', 'error'); if (student) { student.name = name; student.className = className; ensureSemesterScores(student); showToast('Đã cập nhật học sinh.'); } else { state.data.students.push({id:uid('stu'),name,className,score:Number(state.data.settings.maxScore ?? FIXED_MAX_SCORE)}); showToast(`Đã thêm học sinh với ${state.data.settings.maxScore ?? FIXED_MAX_SCORE}/${state.data.settings.maxScore ?? FIXED_MAX_SCORE} điểm.`); } saveData(); closeModal(); renderStudents(); });
   }
 
   function showTeacherForm(teacherId = null) {
@@ -1014,7 +1039,7 @@
     const rules = availableRulesForStudent(student, type).sort((a,b)=>a.name.localeCompare(b.name,'vi'));
     if (!rules.length) return showToast(`Chưa có quy định ${type==='reward'?'khen thưởng':'vi phạm'} cho lớp ${student.className}. Admin hoặc bạn có thể tạo quy định trước.`, 'warning');
     openModal({title:type==='reward'?'Ghi nhận khen thưởng':'Ghi nhận vi phạm', body:`
-      <div class="detail-head" style="margin-bottom:16px;"><div><div class="detail-name" style="font-size:18px">${escapeHtml(student.name)}</div><div class="detail-class">Lớp ${escapeHtml(student.className)}</div></div><div><div class="detail-score ${scoreClass(student.score)}" style="font-size:30px">${clampScore(student.score)}<span class="muted" style="font-size:12px"> / 10</span></div></div></div>
+      <div class="detail-head" style="margin-bottom:16px;"><div><div class="detail-name" style="font-size:18px">${escapeHtml(student.name)}</div><div class="detail-class">Lớp ${escapeHtml(student.className)}</div></div><div><div class="detail-score ${scoreClass(studentScore(student, state.dashboardWeek || 1))}" style="font-size:30px">${studentScore(student, state.dashboardWeek || 1)}<span class="muted" style="font-size:12px"> / 10</span></div></div></div>
       <form id="actionForm" class="stack-form" style="margin-top:0;">
         <label>${type==='reward'?'Nội dung khen thưởng':'Lỗi vi phạm'}<select name="ruleId">${rules.filter(r=>r.source==='global').length ? `<optgroup label="Quy định chung">${rules.filter(r=>r.source==='global').map(r=>`<option value="global:${escapeHtml(r.id)}">${escapeHtml(r.name)} — ${type==='reward'?'+':'−'}${r.points} điểm</option>`).join('')}</optgroup>` : ''}${rules.filter(r=>r.source==='teacher').length ? `<optgroup label="Quy định của bạn cho lớp ${escapeHtml(student.className)}">${rules.filter(r=>r.source==='teacher').map(r=>`<option value="teacher:${escapeHtml(r.id)}">${escapeHtml(r.name)} — ${type==='reward'?'+':'−'}${r.points} điểm</option>`).join('')}</optgroup>` : ''}</select></label>
         <label>Tuần<select name="weekNumber">${Array.from({length:40}, (_,i) => i+1).map(w => `<option value="${w}" ${w===Math.min(40,Math.max(1,Number(state.dashboardWeek)||1))?'selected':''}>Tuần ${w}</option>`).join('')}</select></label>
@@ -1022,14 +1047,14 @@
         <div class="notice ${type==='reward'?'success':'warning'}">Điểm sẽ được cập nhật tự động và luôn nằm trong khoảng 0–10.</div>
         <div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn btn-secondary" type="button" data-modal-close>Hủy</button><button class="btn ${type==='reward'?'btn-success':'btn-danger'}" type="submit">${type==='reward'?'Cộng điểm':'Trừ điểm'}</button></div>
       </form>`});
-    $('#actionForm').addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(e.currentTarget); const ref = String(fd.get('ruleId')||''); const [source, ruleId] = ref.split(':'); let rule = null; if (source === 'teacher') { rule = availableRulesForStudent(student, type).find(r=>r.source==='teacher' && r.id===ruleId && r.teacherId===currentTeacher()?.id && r.className===student.className); } else { rule = state.data.rules.find(r=>r.id===ruleId && r.type===type); } const note = String(fd.get('note')||'').trim(); const weekNumber = Math.min(35, Math.max(1, Number(fd.get('weekNumber')) || Number(state.dashboardWeek) || 1)); if(!rule) return showToast('Quy định không tồn tại hoặc bạn không có quyền sử dụng.','error'); recordAction(student, rule, type, note, weekNumber); });
+    $('#actionForm').addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(e.currentTarget); const ref = String(fd.get('ruleId')||''); const [source, ruleId] = ref.split(':'); let rule = null; if (source === 'teacher') { rule = availableRulesForStudent(student, type).find(r=>r.source==='teacher' && r.id===ruleId && r.teacherId===currentTeacher()?.id && r.className===student.className); } else { rule = state.data.rules.find(r=>r.id===ruleId && r.type===type); } const note = String(fd.get('note')||'').trim(); const weekNumber = Math.min(40, Math.max(1, Number(fd.get('weekNumber')) || Number(state.dashboardWeek) || 1)); if(!rule) return showToast('Quy định không tồn tại hoặc bạn không có quyền sử dụng.','error'); recordAction(student, rule, type, note, weekNumber); });
   }
 
   function recordAction(student, rule, type, note='', weekNumber=1) {
-    const oldScore = clampScore(student.score);
+    const oldScore = studentScore(student, weekNumber);
     const delta = type === 'reward' ? Number(rule.points) : -Number(rule.points);
     const newScore = Math.max(Number(state.data.settings.minScore || 0), Math.round((oldScore + delta) * 100) / 100);
-    student.score = newScore;
+    setStudentScore(student, newScore, weekNumber);
     const teacher = isAdmin() ? {id:'admin',name:'Admin'} : currentTeacher();
     if (state.data.settings.logActivity !== false) state.data.history.push({id:uid('his'),studentId:student.id,studentName:student.name,className:student.className,teacherId:teacher?.id||'admin',teacherName:teacher?.name||'Admin',type,ruleName:rule.name,points:Math.max(0,Number(rule.points)||0),oldScore,newScore,note,weekNumber,time:Date.now()});
     saveData();
@@ -1256,10 +1281,10 @@
         ? state.data.rules.map(r => [r.type === 'violation' ? 'Vi phạm' : 'Khen thưởng', 'Quy định chung', r.name, r.points, ''])
         : state.data.rules.map(r => [r.type === 'violation' ? 'Vi phạm' : 'Khen thưởng', 'Quy định chung', r.name, r.points, ''])
             .concat(state.data.teacherRules.filter(r => r.teacherId === teacher?.id && teacher?.classes.includes(r.className)).map(r => [r.type === 'violation' ? 'Vi phạm' : 'Khen thưởng', 'Quy định riêng', r.name, r.points, r.className]));
-      const avg = accessible.length ? accessible.reduce((sum, s) => sum + clampScore(s.score), 0) / accessible.length : 0;
+      const avg = accessible.length ? accessible.reduce((sum, s) => sum + studentScore(s, state.dashboardWeek || 1), 0) / accessible.length : 0;
       const studentsRows = [
         ['STT', 'Lớp', 'Họ và tên', 'Điểm còn lại', 'Trạng thái'],
-        ...accessible.map((s, i) => [i + 1, s.className, s.name, clampScore(s.score), clampScore(s.score) >= 8 ? 'Tốt' : clampScore(s.score) >= 5 ? 'Cần theo dõi' : 'Thấp'])
+        ...accessible.map((s, i) => [i + 1, s.className, s.name, studentScore(s, state.dashboardWeek || 1), studentScore(s, state.dashboardWeek || 1) >= 8 ? 'Tốt' : studentScore(s, state.dashboardWeek || 1) >= 5 ? 'Cần theo dõi' : 'Thấp'])
       ];
       const historyRows = [['STT', 'Thời gian', 'Họ và tên', 'Lớp', 'Người thực hiện', 'Loại', 'Nội dung', 'Số điểm', 'Điểm trước', 'Điểm sau', 'Ghi chú'], ...historyExportRows(history)];
       const ruleRows = [['Loại', 'Nguồn', 'Nội dung', 'Điểm', 'Lớp áp dụng'], ...rules];
@@ -1513,7 +1538,7 @@
       const selected=ids.map(id=>state.data.students.find(st=>st.id===id)).filter(st=>st&&canAccessStudent(st));if(!selected.length)return showToast('Không có học sinh hợp lệ trong danh sách đã chọn.','error');
       if(!confirmAction(`${reward?'Cộng':'Trừ'} ${points} điểm cho ${selected.length} học sinh trong Tuần ${weekNumber} với nội dung “${ruleName}”?`))return;
       const teacher=isAdmin()?{id:'admin',name:'Admin'}:currentTeacher(),now=Date.now();
-      selected.forEach(st=>{const old=clampScore(st.score),next=Math.max(Number(state.data.settings.minScore||0),Math.round((old+(reward?points:-points))*100)/100);st.score=next;if(state.data.settings.logActivity!==false)state.data.history.push({id:uid('his'),studentId:st.id,studentName:st.name,className:st.className,teacherId:teacher?.id||'admin',teacherName:teacher?.name||'Admin',type,ruleName,points,oldScore:old,newScore:next,note,weekNumber,time:now});});
+      selected.forEach(st=>{const old=studentScore(st,weekNumber),next=Math.max(Number(state.data.settings.minScore||0),Math.round((old+(reward?points:-points))*100)/100);setStudentScore(st,next,weekNumber);if(state.data.settings.logActivity!==false)state.data.history.push({id:uid('his'),studentId:st.id,studentName:st.name,className:st.className,teacherId:teacher?.id||'admin',teacherName:teacher?.name||'Admin',type,ruleName,points,oldScore:old,newScore:next,note,weekNumber,time:now});});
       saveData();closeModal();renderCurrentPage();showToast(`Đã ${reward?'cộng':'trừ'} ${points} điểm cho ${selected.length} học sinh.`);if(reward)celebrate('success');
     });
   }
@@ -1606,7 +1631,7 @@
   async function init(){
     try{
       state.data=normalizeData(await loadData());
-      state.data.students.forEach(s => { s.score = clampScore(s.score); });
+      state.data.students.forEach(s => { ensureSemesterScores(s); s.score = studentScore(s, state.dashboardWeek || 1); });
       $('#loginSiteName').textContent=state.data.settings.siteName;
       setupEventDelegation();
       $('#appErrorReload').addEventListener('click',()=>window.location.reload());
@@ -1635,6 +1660,8 @@
     accessibleStudents,
     uid,
     clampScore,
+    studentScore,
+    setStudentScore,
     showToast,
     celebrate,
     confirmAction,

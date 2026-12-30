@@ -170,7 +170,7 @@
       if(!window.confirm(`Bạn chắc chắn muốn trừ ${points} điểm cho ${ids.length} học sinh?`))return;
       const teacher=app.isAdmin()?{id:'admin',name:'Admin'}:app.currentTeacher();
       const now=Date.now();
-      ids.forEach(id=>{const student=data().students.find(s=>s.id===id);if(!student)return;const old=Number(student.score)||0;const next=Math.max(Number(data().settings.minScore||0),Math.round((old-points)*100)/100);student.score=next;if(data().settings.logActivity!==false)data().history.push({id:app.uid('his'),studentId:student.id,studentName:student.name,className:student.className,teacherId:teacher?.id||'admin',teacherName:teacher?.name||'Admin',type:'violation',ruleName,points,oldScore:old,newScore:next,note,weekNumber,time:now});});
+      ids.forEach(id=>{const student=data().students.find(s=>s.id===id);if(!student)return;const old=app.studentScore(student,weekNumber);const next=Math.max(Number(data().settings.minScore||0),Math.round((old-points)*100)/100);app.setStudentScore(student,next,weekNumber);if(data().settings.logActivity!==false)data().history.push({id:app.uid('his'),studentId:student.id,studentName:student.name,className:student.className,teacherId:teacher?.id||'admin',teacherName:teacher?.name||'Admin',type:'violation',ruleName,points,oldScore:old,newScore:next,note,weekNumber,time:now});});
       await persist();render();show(`Đã cập nhật điểm cho ${ids.length} học sinh.`);
     });
     $('#teamActionForm')?.addEventListener('submit',async e=>{
@@ -190,7 +190,7 @@
       e.preventDefault();if(!admin)return;const fd=new FormData(e.currentTarget);const min=Number(fd.get('minScore')),max=Number(fd.get('maxScore'));
       if(!Number.isFinite(min)||!Number.isFinite(max)||min<0||max>10||min>=max)return show('Điểm tối thiểu phải nhỏ hơn điểm tối đa (trong khoảng 0–10).','error');
       data().settings.minScore=min;data().settings.maxScore=max;data().settings.logActivity=fd.has('logActivity');
-      data().students.forEach(s=>s.score=app.clampScore(s.score));
+      data().students.forEach(s=>{app.setStudentScore(s,app.studentScore(s,1),1);app.setStudentScore(s,app.studentScore(s,18),18);});
       await persist();render();show('Đã lưu cấu hình điểm và nhật ký.');
     });
   }
